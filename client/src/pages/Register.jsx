@@ -1,3 +1,7 @@
+
+function Register() {
+  return <h1 className="text-[28px] leading-[1.3] font-[750] tracking-[-1px]">Регистрация</h1>;
+
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../api/client.js';
@@ -97,6 +101,7 @@ function Register() {
       </p>
     </Card>
   );
+
 }
 
 export default Register;
