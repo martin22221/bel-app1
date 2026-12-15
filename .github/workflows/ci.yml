@@ -39,7 +39,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: server/package-lock.json
 
@@ -48,6 +48,9 @@ jobs:
 
       - name: Миграции на базата
         run: npx prisma migrate deploy
+
+      - name: Зареждане на учебните данни
+        run: npm run db:seed
 
       - name: Тестове
         run: npm test
