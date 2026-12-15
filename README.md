@@ -63,3 +63,25 @@ docker compose down
 Данните се пазят в именувания volume `postgres_data`, монтиран в `/var/lib/postgresql/data`.
 `docker compose down` запазва този volume. Не добавяй `-v`, ако искаш да запазиш данните:
 `docker compose down -v` изтрива volume-а заедно с базата.
+
+## API тестове
+
+След като `db` стартира, създай отделна тестова база веднъж от главната папка на проекта:
+
+```sh
+docker compose exec db createdb -U bel bel_app_test
+```
+
+От папка `server` задай настройките в терминала. В PowerShell:
+
+```powershell
+$env:DATABASE_URL = 'postgresql://bel:bel@localhost:5432/bel_app_test'
+$env:JWT_SECRET = 'bel-app-test-secret'
+npm ci
+npm run db:deploy
+npm run db:seed
+npm test
+```
+
+Тестовете могат да четат настройките и от `server/.env.test`. Копирай `.env.test.example` за начални стойности.
+Името на базата за API тестовете трябва да завършва на `_test`.

@@ -49,6 +49,9 @@ jobs:
       - name: Миграции на базата
         run: npx prisma migrate deploy
 
+      - name: Зареждане на учебните данни
+        run: npm run db:seed
+
       - name: Тестове
         run: npm test
 
