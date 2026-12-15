@@ -7,7 +7,6 @@ import { requireTestDatabase } from './test-database.js';
 
 requireTestDatabase();
 
-const api = request(app);
 const domain = `${randomUUID()}.example.test`;
 const student = { name: 'Тестов ученик', email: `student@${domain}`, password: 'test-password' };
 let account;
@@ -17,11 +16,11 @@ function hidePasswordHash({ body }) {
 }
 
 function register(credentials) {
-  return api.post('/api/auth/register').send(credentials).expect(hidePasswordHash);
+  return request(app).post('/api/auth/register').send(credentials).expect(hidePasswordHash);
 }
 
 function login(credentials) {
-  return api.post('/api/auth/login').send(credentials).expect(hidePasswordHash);
+  return request(app).post('/api/auth/login').send(credentials).expect(hidePasswordHash);
 }
 
 beforeAll(async () => {
@@ -62,7 +61,7 @@ describe('API за автентикация', () => {
   });
 
   it('връща профила на текущия ученик по токена', async () => {
-    const { body } = await api.get('/api/auth/me')
+    const { body } = await request(app).get('/api/auth/me')
       .set('Authorization', `Bearer ${account.token}`)
       .expect(hidePasswordHash)
       .expect(200);
@@ -70,6 +69,6 @@ describe('API за автентикация', () => {
   });
 
   it('връща 401 при заявка за профил без токен', async () => {
-    await api.get('/api/auth/me').expect(hidePasswordHash).expect(401);
+    await request(app).get('/api/auth/me').expect(hidePasswordHash).expect(401);
   });
 });

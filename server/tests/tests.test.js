@@ -7,7 +7,6 @@ import { requireTestDatabase } from './test-database.js';
 
 requireTestDatabase();
 
-const api = request(app);
 const id = randomUUID();
 const emails = [`student@${id}.example.test`, `other@${id}.example.test`];
 let token;
@@ -16,7 +15,7 @@ let topic;
 
 beforeAll(async () => {
   const sessions = await Promise.all(emails.map(async (email) => {
-    const { body } = await api.post('/api/auth/register')
+    const { body } = await request(app).post('/api/auth/register')
       .send({ name: 'Тестов ученик', email, password: 'test-password' })
       .expect(201);
     return `Bearer ${body.token}`;
@@ -49,7 +48,7 @@ afterAll(async () => {
 });
 
 function start(body) {
-  return api.post('/api/tests/start').set('Authorization', token).send(body);
+  return request(app).post('/api/tests/start').set('Authorization', token).send(body);
 }
 
 async function startTopicTest() {
@@ -58,7 +57,7 @@ async function startTopicTest() {
 }
 
 function submit(attemptId, answers, authorization = token) {
-  return api.post(`/api/tests/${attemptId}/submit`).set('Authorization', authorization).send({ answers });
+  return request(app).post(`/api/tests/${attemptId}/submit`).set('Authorization', authorization).send({ answers });
 }
 
 function selectedAnswer(question, isCorrect) {
@@ -83,7 +82,7 @@ describe('POST /api/tests/start', () => {
   });
 
   it('връща 401 без токен', async () => {
-    await api.post('/api/tests/start').send({ mode: 'exam' }).expect(401);
+    await request(app).post('/api/tests/start').send({ mode: 'exam' }).expect(401);
   });
 
   it('връща 400 при непознат режим', async () => {
@@ -144,7 +143,7 @@ describe('Предаване и резултат от тест', () => {
 
   it('връща IN_PROGRESS и скрива верните отговори преди предаване', async () => {
     const { attemptId } = await startTopicTest();
-    const { body } = await api.get(`/api/tests/${attemptId}`).set('Authorization', token).expect(200);
+    const { body } = await request(app).get(`/api/tests/${attemptId}`).set('Authorization', token).expect(200);
     expect(body).toMatchObject({ attemptId, status: 'IN_PROGRESS', total: 2 });
     expect(JSON.stringify(body.questions)).not.toContain('"isCorrect"');
   });
@@ -153,7 +152,7 @@ describe('Предаване и резултат от тест', () => {
     const { attemptId } = await startTopicTest();
     const answer = selectedAnswer(topic.questions[0], true);
     const submitted = await submit(attemptId, [answer]).expect(200);
-    const { body } = await api.get(`/api/tests/${attemptId}`).set('Authorization', token).expect(200);
+    const { body } = await request(app).get(`/api/tests/${attemptId}`).set('Authorization', token).expect(200);
     expect(body).toMatchObject({ attemptId, status: 'SUBMITTED', score: 1 });
     expect(body.questions.find(({ id: questionId }) => questionId === answer.questionId)).toMatchObject({
       explanation: 'Обяснение на верния отговор',
