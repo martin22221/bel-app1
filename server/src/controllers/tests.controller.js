@@ -1,4 +1,4 @@
-import { startTest, submitTest } from '../services/tests.service.js';
+import { startTest, submitTest, getTest } from '../services/tests.service.js';
 import { toId } from '../utils/httpError.js';
 
 // POST /api/tests/start
@@ -16,4 +16,11 @@ export async function submit(req, res) {
   const attemptId = toId(req.params.id);
   const result = await submitTest({ attemptId, userId: req.user.id, answers: req.body?.answers });
   res.json(result);
+}
+
+// GET /api/tests/:id
+// Резултатът на предаден тест или тестът в ход (без верните отговори)
+export async function show(req, res) {
+  const attemptId = toId(req.params.id);
+  res.json(await getTest({ attemptId, userId: req.user.id }));
 }

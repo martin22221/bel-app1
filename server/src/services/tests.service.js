@@ -179,3 +179,22 @@ export async function submitTest({ attemptId, userId, answers }) {
 
   return buildResult(await loadAttempt(attemptId, userId));
 }
+
+// Тестът по id: резултатът, ако е предаден, или въпросите без верните отговори,
+// ако още тече (напр. ученикът е презаредил страницата).
+export async function getTest({ attemptId, userId }) {
+  const attempt = await loadAttempt(attemptId, userId);
+
+  if (attempt.submittedAt) return buildResult(attempt);
+
+  return {
+    attemptId: attempt.id,
+    mode: attempt.mode,
+    topic: attempt.topic,
+    status: 'IN_PROGRESS',
+    total: attempt.total,
+    startedAt: attempt.startedAt,
+    expiresAt: attempt.expiresAt,
+    questions: attempt.answers.map((a) => toPublicQuestion(a.question)),
+  };
+}
