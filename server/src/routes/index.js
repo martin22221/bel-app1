@@ -11,4 +11,6 @@ const router = Router();
 router.use('/auth', authRoutes);
 router.use('/topics', topicsRoutes);
 
+router.use('/questions', questionsRoutes);
+
 export default router;
