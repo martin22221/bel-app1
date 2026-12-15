@@ -1,6 +1,12 @@
 import prisma from '../lib/prisma.js';
+
 import { badRequest, notFound } from '../utils/httpError.js';
 import { pickRandomQuestions, toPublicQuestion, MAX_QUESTIONS } from './questions.service.js';
+
+import { badRequest, notFound, forbidden, conflict } from '../utils/httpError.js';
+import { pickRandomQuestions, toPublicQuestion, MAX_QUESTIONS } from './questions.service.js';
+import { gradeAnswers, summarizeByTopic, percent } from './scoring.js';
+
 
 const DEFAULTS = {
   TOPIC: { count: 10 },
@@ -64,5 +70,137 @@ export async function startTest({ userId, mode, topicId, count, durationMinutes 
     startedAt: attempt.startedAt,
     expiresAt: attempt.expiresAt,
     questions: questions.map(toPublicQuestion),
+  };
+}
+
+
+// Какво да се зареди с опита: темата и въпросите с всички отговори
+const attemptInclude = {
+  topic: { select: { id: true, name: true } },
+  answers: {
+    orderBy: { position: 'asc' },
+    include: {
+      question: {
+        include: {
+          topic: { select: { id: true, name: true } },
+          answers: { orderBy: { id: 'asc' } },
+        },
+      },
+    },
+  },
+};
+
+// Зарежда опит и проверява, че е на текущия потребител
+export async function loadAttempt(attemptId, userId) {
+  const attempt = await prisma.testAttempt.findUnique({
+    where: { id: attemptId },
+    include: attemptInclude,
+  });
+  if (!attempt) throw notFound('Тестът не е намерен');
+  if (attempt.userId !== userId) throw forbidden('Нямате достъп до този тест');
+  return attempt;
+}
+
+// Проверява изпратените отговори и ги превръща в Map<questionId, answerId | null>
+function parseSubmittedAnswers(answers, attempt) {
+  if (!Array.isArray(answers)) {
+    throw badRequest('Полето answers трябва да е масив от { questionId, answerId }');
+  }
+
+  const questionsById = new Map(attempt.answers.map((a) => [a.questionId, a.question]));
+  const selected = new Map();
+
+  for (const item of answers) {
+    const questionId = item?.questionId;
+    const answerId = item?.answerId ?? null;
+    const question = questionsById.get(questionId);
+
+    if (!question) throw badRequest(`Въпрос ${questionId} не е част от този тест`);
+    if (selected.has(questionId)) throw badRequest(`Въпрос ${questionId} е изпратен два пъти`);
+    if (answerId !== null && !question.answers.some((a) => a.id === answerId)) {
+      throw badRequest(`Отговор ${answerId} не принадлежи на въпрос ${questionId}`);
+    }
+    selected.set(questionId, answerId);
+  }
+  return selected;
+}
+
+// Резултатът на предаден тест: общо, по теми и всеки въпрос с обяснението
+export function buildResult(attempt) {
+  const questions = attempt.answers.map((a) => ({
+    id: a.question.id,
+    position: a.position,
+    text: a.question.text,
+    topic: a.question.topic,
+    explanation: a.question.explanation,
+    answers: a.question.answers.map((ans) => ({
+      id: ans.id,
+      text: ans.text,
+      isCorrect: ans.isCorrect,
+    })),
+    selectedAnswerId: a.answerId,
+    isCorrect: a.isCorrect === true,
+  }));
+
+  return {
+    attemptId: attempt.id,
+    mode: attempt.mode,
+    topic: attempt.topic,
+    status: 'SUBMITTED',
+    total: attempt.total,
+    score: attempt.score,
+    percent: percent(attempt.score, attempt.total),
+    startedAt: attempt.startedAt,
+    expiresAt: attempt.expiresAt,
+    submittedAt: attempt.submittedAt,
+    byTopic: summarizeByTopic(questions),
+    questions,
+  };
+}
+
+// Предава теста: проверява отговорите, записва ги и връща резултата
+export async function submitTest({ attemptId, userId, answers }) {
+  const attempt = await loadAttempt(attemptId, userId);
+  if (attempt.submittedAt) throw conflict('Тестът вече е предаден');
+
+  const selected = parseSubmittedAnswers(answers, attempt);
+  const graded = gradeAnswers(
+    attempt.answers.map((a) => a.question),
+    selected,
+  );
+
+  // Всичко се записва наведнъж: или всичко, или нищо
+  await prisma.$transaction([
+    ...graded.items.map((item) =>
+      prisma.attemptAnswer.update({
+        where: { attemptId_questionId: { attemptId, questionId: item.questionId } },
+        data: { answerId: item.answerId, isCorrect: item.isCorrect },
+      }),
+    ),
+    prisma.testAttempt.update({
+      where: { id: attemptId },
+      data: { submittedAt: new Date(), score: graded.score },
+    }),
+  ]);
+
+  return buildResult(await loadAttempt(attemptId, userId));
+}
+
+// Тестът по id: резултатът, ако е предаден, или въпросите без верните отговори,
+// ако още тече (напр. ученикът е презаредил страницата).
+export async function getTest({ attemptId, userId }) {
+  const attempt = await loadAttempt(attemptId, userId);
+
+  if (attempt.submittedAt) return buildResult(attempt);
+
+  return {
+    attemptId: attempt.id,
+    mode: attempt.mode,
+    topic: attempt.topic,
+    status: 'IN_PROGRESS',
+    total: attempt.total,
+    startedAt: attempt.startedAt,
+    expiresAt: attempt.expiresAt,
+    questions: attempt.answers.map((a) => toPublicQuestion(a.question)),
   };
 }

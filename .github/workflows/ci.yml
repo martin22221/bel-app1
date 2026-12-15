@@ -1,0 +1,75 @@
+# Автоматична проверка при всеки pull request и при всяко качване в main
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  server:
+    name: Бекенд (тестове)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+
+    # Отделна база само за проверката
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bel
+          POSTGRES_PASSWORD: bel
+          POSTGRES_DB: bel_app_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bel -d bel_app_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://bel:bel@localhost:5432/bel_app_test
+      JWT_SECRET: ci-test-secret
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Инсталиране на пакетите
+        run: npm ci
+
+      - name: Миграции на базата
+        run: npx prisma migrate deploy
+
+      - name: Тестове
+        run: npm test
+
+  client:
+    name: Фронтенд (build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Инсталиране на пакетите
+        run: npm ci
+
+      - name: Build
+        run: npm run build
