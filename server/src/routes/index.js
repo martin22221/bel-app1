@@ -3,6 +3,10 @@ import authRoutes from './auth.routes.js';
 import topicsRoutes from './topics.routes.js';
 import questionsRoutes from './questions.routes.js';
 
+
+import testsRoutes from './tests.routes.js';
+
+
 import testsRoutes from './tests.routes.js';
 
 // Всички маршрути на API-то. Новите се добавят тук.
