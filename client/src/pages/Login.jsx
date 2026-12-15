@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client.js';
@@ -70,6 +71,10 @@ function Login() {
       </p>
     </Card>
   );
+=======
+function Login() {
+  return <h1 className="text-[28px] leading-[1.3] font-[750] tracking-[-1px]">Вход</h1>;
+
 }
 
 export default Login;
