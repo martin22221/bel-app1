@@ -1,5 +1,5 @@
 import prisma from '../lib/prisma.js';
-import { badRequest, conflict, unauthorized } from '../utils/httpError.js';
+import { badRequest, conflict, unauthorized, notFound } from '../utils/httpError.js';
 import {
   hashPassword,
   checkPassword,
@@ -54,4 +54,13 @@ export async function login(req, res) {
   }
 
   res.json({ token: createToken(user), user: toPublicUser(user) });
+}
+
+// GET /api/auth/me (изисква вход)
+// Връща текущия потребител по токена
+export async function me(req, res) {
+  const user = await prisma.user.findUnique({ where: { id: req.user.id } });
+  if (!user) throw notFound('Потребителят не е намерен');
+
+  res.json({ user: toPublicUser(user) });
 }

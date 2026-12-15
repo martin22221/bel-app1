@@ -18,17 +18,23 @@ enum Role {
 }
 
 enum TopicCategory {
-  LANGUAGE   // Български език
+  LANGUAGE // Български език
   LITERATURE // Литература
 }
 
+enum TestMode {
+  TOPIC // тест по една тема
+  EXAM // пробна матура от всички теми, с таймер
+}
+
 model User {
-  id           Int      @id @default(autoincrement())
+  id           Int           @id @default(autoincrement())
   name         String
-  email        String   @unique
+  email        String        @unique
   passwordHash String
-  role         Role     @default(STUDENT)
-  createdAt    DateTime @default(now())
+  role         Role          @default(STUDENT)
+  createdAt    DateTime      @default(now())
+  attempts     TestAttempt[]
 
   @@map("users")
 }
@@ -40,31 +46,70 @@ model Topic {
   category    TopicCategory
   description String?
   questions   Question[]
+  attempts    TestAttempt[]
 
   @@map("topics")
 }
 
 model Question {
-  id          Int      @id @default(autoincrement())
-  topicId     Int
-  text        String
-  explanation String
-  difficulty  Int      @default(1) // 1 = лесен, 2 = среден, 3 = труден
-  createdAt   DateTime @default(now())
-  topic       Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
-  answers     Answer[]
+  id             Int             @id @default(autoincrement())
+  topicId        Int
+  text           String
+  explanation    String
+  difficulty     Int             @default(1) // 1 = лесен, 2 = среден, 3 = труден
+  createdAt      DateTime        @default(now())
+  topic          Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  answers        Answer[]
+  attemptAnswers AttemptAnswer[]
 
   @@index([topicId])
   @@map("questions")
 }
 
 model Answer {
-  id         Int      @id @default(autoincrement())
-  questionId Int
-  text       String
-  isCorrect  Boolean  @default(false)
-  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  id             Int             @id @default(autoincrement())
+  questionId     Int
+  text           String
+  isCorrect      Boolean         @default(false)
+  question       Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  attemptAnswers AttemptAnswer[]
 
   @@index([questionId])
   @@map("answers")
+}
+
+// Един решен (или започнат) тест
+model TestAttempt {
+  id          Int             @id @default(autoincrement())
+  userId      Int
+  topicId     Int? // празно при пробна матура
+  mode        TestMode
+  startedAt   DateTime        @default(now())
+  expiresAt   DateTime? // краен срок, само при пробна матура
+  submittedAt DateTime? // празно, докато тестът не е предаден
+  score       Int? // брой верни, попълва се при предаване
+  total       Int
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic       Topic?          @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  answers     AttemptAnswer[]
+
+  @@index([userId])
+  @@map("test_attempts")
+}
+
+// По един ред за всеки въпрос в теста. Създава се при старт (без отговор)
+// и се попълва при предаване.
+model AttemptAnswer {
+  id         Int         @id @default(autoincrement())
+  attemptId  Int
+  questionId Int
+  answerId   Int? // празно = въпросът е без отговор
+  isCorrect  Boolean? // попълва се при предаване
+  position   Int // редът на въпроса в теста (1, 2, 3...)
+  attempt    TestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question   Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer     Answer?     @relation(fields: [answerId], references: [id], onDelete: SetNull)
+
+  @@unique([attemptId, questionId])
+  @@map("attempt_answers")
 }
