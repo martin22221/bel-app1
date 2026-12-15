@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+/* Цветове и шрифт от стиловото ръководство */
+@theme {
+  --font-sans: Inter, 'Segoe UI', sans-serif;
+
+  --color-primary: #7460df;
+  --color-soft: #efecff;
+  --color-success: #29876d;
+  --color-danger: #c8372d;
+  --color-danger-bg: #fdecea;
+  --color-danger-line: #f2b8b2;
+  --color-paper: #f5f5fb;
+  --color-panel: #ffffff;
+  --color-line: #e8e8f2;
+  --color-ink: #252538;
+  --color-sub: #727287;
+}
+
+@layer base {
+  body {
+    @apply bg-paper text-ink text-sm leading-relaxed;
+  }
+
+  a,
+  button,
+  input {
+    @apply outline-primary focus-visible:outline-3 focus-visible:outline-offset-3;
+  }
+}
