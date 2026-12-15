@@ -1,7 +1,12 @@
 import prisma from '../lib/prisma.js';
+
+import { badRequest, notFound } from '../utils/httpError.js';
+import { pickRandomQuestions, toPublicQuestion, MAX_QUESTIONS } from './questions.service.js';
+
 import { badRequest, notFound, forbidden, conflict } from '../utils/httpError.js';
 import { pickRandomQuestions, toPublicQuestion, MAX_QUESTIONS } from './questions.service.js';
 import { gradeAnswers, summarizeByTopic, percent } from './scoring.js';
+
 
 const DEFAULTS = {
   TOPIC: { count: 10 },
@@ -67,6 +72,7 @@ export async function startTest({ userId, mode, topicId, count, durationMinutes 
     questions: questions.map(toPublicQuestion),
   };
 }
+
 
 // Какво да се зареди с опита: темата и въпросите с всички отговори
 const attemptInclude = {

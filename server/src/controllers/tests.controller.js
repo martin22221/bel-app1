@@ -1,5 +1,9 @@
+
+import { startTest } from '../services/tests.service.js';
+
 import { startTest, submitTest, getTest } from '../services/tests.service.js';
 import { toId } from '../utils/httpError.js';
+
 
 // POST /api/tests/start
 // body: { mode: "topic" | "exam", topicId?, count?, durationMinutes? }
@@ -8,6 +12,7 @@ export async function start(req, res) {
   const result = await startTest({ userId: req.user.id, mode, topicId, count, durationMinutes });
   res.status(201).json(result);
 }
+
 
 // POST /api/tests/:id/submit
 // body: { answers: [{ questionId, answerId }] }
@@ -24,3 +29,4 @@ export async function show(req, res) {
   const attemptId = toId(req.params.id);
   res.json(await getTest({ attemptId, userId: req.user.id }));
 }
+
